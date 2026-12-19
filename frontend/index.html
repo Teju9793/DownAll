@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>DownAll — Universal Media Previewer, Trimmer &amp; Playlist Bundler</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23F43F5E'/%3E%3Cstop offset='.5' stop-color='%23D946EF'/%3E%3Cstop offset='1' stop-color='%23F59E0B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='10' fill='url(%23g)'/%3E%3Cpath d='M16 7v12m-5-4.5 5 5 5-5M9 24h14' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/tailwind.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body class="relative min-h-screen flex flex-col">
+  <!-- Candy-Pop Aurora (five independent blobs) + dynamic thumbnail glow -->
+  <div class="ambient-glow" aria-hidden="true">
+    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i><i class="blob b5"></i>
+    <img id="ambientImg" class="ambient-glow-img" alt="" />
+  </div>
+
+  <div class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-32">
+    <!-- Floating navbar -->
+    <header class="nav" aria-label="Site">
+      <a class="brand" href="/" aria-label="DownAll home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#F43F5E" />
+              <stop offset=".5" stop-color="#D946EF" />
+              <stop offset="1" stop-color="#F59E0B" />
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="10" fill="url(#brandGrad)" />
+          <path d="M16 7v12m-5-4.5 5 5 5-5M9 24h14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+        <span class="brand-name">DownAll</span>
+      </a>
+
+      <div id="platformChips" class="chips" aria-label="Supported platforms">
+        <span class="chip" data-platform="youtube">
+          <span data-icon="youtube" data-icon-class="w-3.5 h-3.5 text-rose-400"></span><span
+            class="chip-text">YouTube</span>
+        </span>
+        <span class="chip" data-platform="instagram">
+          <span data-icon="instagram" data-icon-class="w-3.5 h-3.5 text-fuchsia-400"></span><span
+            class="chip-text">Instagram</span>
+        </span>
+        <span class="chip" data-platform="facebook">
+          <span data-icon="globe" data-icon-class="w-3.5 h-3.5 text-cyan-400"></span><span
+            class="chip-text">Facebook</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <p class="hero-badge"><span class="dot" aria-hidden="true"></span>Preview, trim and bundle media</p>
+      <h1 id="heroTitle" class="hero-title">
+        <span class="w" style="--i:0">Your</span> <span class="w" style="--i:1">media.</span>
+        <span class="w" style="--i:2">Your</span> <span class="w" style="--i:3">format.</span><br />
+        <span class="w grad-text" style="--i:4">Your</span> <span class="w grad-text" style="--i:5">freedom.</span>
+      </h1>
+      <p class="hero-sub">
+        Download and transform your favorite media from YouTube, Instagram, and Facebook in one seamless experience.
+      </p>
+    </section>
+
+    <!-- URL Analyzer Bar -->
+    <section class="url-shell mb-8" aria-label="Link analyzer">
+      <form id="analyzeForm" class="flex flex-col sm:flex-row gap-2.5" novalidate>
+        <div class="relative flex-1 min-w-0">
+          <label for="urlInput" class="sr-only">Media URL</label>
+          <div class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none url-icon">
+            <span data-icon="link" data-icon-class="w-4 h-4"></span>
+          </div>
+          <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+            placeholder="Paste YouTube, Instagram, or Facebook link..." class="url-input" />
+          <button id="pasteBtn" type="button" class="paste-btn" aria-label="Paste link from clipboard">
+            <span data-icon="clipboard" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Paste</span>
+          </button>
+
+          <!-- LAN HTTP Clipboard Fallback Tooltip -->
+          <div id="pasteTooltip" class="hidden paste-tooltip tip" role="status">
+            <span data-icon="alertCircle" data-icon-class="w-3.5 h-3.5 shrink-0"></span>
+            <span>Tap and hold input to paste</span>
+          </div>
+        </div>
+
+        <button id="analyzeBtn" type="submit"
+          class="btn-accent px-6 h-14 rounded-2xl inline-flex items-center justify-center gap-2 text-sm sm:text-base shrink-0">
+          <span id="analyzeBtnIcon" data-icon="search" data-icon-class="w-4 h-4"></span>
+          <span id="analyzeBtnLabel">Analyze Link</span>
+        </button>
+      </form>
+
+      <!-- Inline Error Alert -->
+      <div id="analyzeError" class="hidden alert-error" role="alert">
+        <span data-icon="alertCircle" data-icon-class="w-4 h-4 shrink-0 mt-0.5"></span>
+        <span id="analyzeErrorText" class="leading-snug"></span>
+      </div>
+    </section>
+
+    <!-- Loading Skeleton View -->
+    <section id="skeletonView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5" aria-hidden="true">
+      <div class="lg:col-span-7 glass-panel p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="skeleton-block h-7 w-28"></div>
+          <div class="skeleton-block h-7 w-20"></div>
+        </div>
+        <div class="skeleton-block w-full aspect-video skeleton-hero"><span class="float-status">Reading link
+            details</span></div>
+        <div class="skeleton-block h-6 w-4/5"></div>
+        <div class="skeleton-block h-4 w-2/5"></div>
+        <div class="skeleton-block h-24 w-full"></div>
+      </div>
+      <div class="lg:col-span-5 glass-panel p-4 sm:p-5 space-y-3">
+        <div class="skeleton-block h-6 w-36 mb-2"></div>
+        <div class="skeleton-block h-14 w-full"></div>
+        <div class="skeleton-block h-14 w-full"></div>
+        <div class="skeleton-block h-14 w-full"></div>
+        <div class="skeleton-block h-14 w-full"></div>
+        <div class="skeleton-block h-12 w-full mt-4"></div>
+      </div>
+    </section>
+
+    <!-- Single Video View -->
+    <section id="singleView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-7 space-y-5 min-w-0">
+        <!-- Media Preview Card -->
+        <article class="glass-panel p-4 sm:p-5 stagger-enter" data-tilt>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="singlePlatformBadge" class="pill"></span>
+              <span id="singleCacheBadge" class="hidden pill pill-ok">
+                <span data-icon="sparkles" data-icon-class="w-3 h-3"></span>
+                Cached
+              </span>
+            </div>
+            <span id="singleDurationBadge" class="font-mono-tabular pill">
+              <span data-icon="clock" data-icon-class="w-3.5 h-3.5 text-cyan-400"></span>
+              <span id="singleDurationText">00:00</span>
+            </span>
+          </div>
+
+          <div class="media-stage relative aspect-video w-full">
+            <video id="previewVideo" controls playsinline preload="metadata"
+              class="w-full h-full object-contain bg-black"></video>
+            <img id="previewFallbackImg" class="hidden w-full h-full object-cover" alt="Media thumbnail preview" />
+            <div id="previewLoadingOverlay" class="hidden preview-loading-pill">
+              <span data-icon="loader" data-icon-class="w-4 h-4 icon-spin text-rose-400"></span>
+              <span>Preparing HD + audio preview...</span>
+            </div>
+            <div id="previewRestrictedBadge" class="hidden restricted-badge">
+              <span data-icon="shieldAlert" data-icon-class="w-4 h-4 text-amber-400 shrink-0"></span>
+              <span>Direct stream preview restricted by source platform - thumbnail preview active</span>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <h2 id="singleTitle" class="card-title break-words"></h2>
+            <p id="singleUploader" class="text-xs sm:text-sm mt-1 flex items-center gap-1.5 muted">
+              <span data-icon="user" data-icon-class="w-3.5 h-3.5"></span>
+              <span id="singleUploaderText"></span>
+            </p>
+          </div>
+        </article>
+
+        <!-- Trimmer Card -->
+        <article id="trimmerCard" class="glass-panel p-4 sm:p-5 stagger-enter" style="animation-delay: 70ms;">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="icon-tile tile-rose"><span data-icon="scissors" data-icon-class="w-4 h-4"></span></span>
+              <div>
+                <h3 class="section-title">Clip &amp; Trim</h3>
+                <p class="text-xs muted">Drag handles or enter timestamps</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="trimLengthPill" class="font-mono-tabular pill pill-accent">Full length</span>
+              <button id="trimResetBtn" type="button"
+                class="btn-secondary px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+                <span data-icon="rotateCcw" data-icon-class="w-3.5 h-3.5"></span>
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div id="trimTrackWrapper" class="trim-track-wrapper my-2">
+            <div id="trimTrackBg" class="trim-track-bg">
+              <div id="trimDimLeft" class="trim-track-dim-left" style="left: 0; width: 0%;"></div>
+              <div id="trimActiveRange" class="trim-track-active" style="left: 0%; width: 100%;"></div>
+              <div id="trimDimRight" class="trim-track-dim-right" style="right: 0; width: 0%;"></div>
+            </div>
+            <div id="trimHandleStart" class="trim-handle" role="slider" tabindex="0" aria-label="Trim start time"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="left: 0%;"></div>
+            <div id="trimHandleEnd" class="trim-handle" role="slider" tabindex="0" aria-label="Trim end time"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" style="left: 100%;"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mt-3">
+            <div>
+              <label for="trimStartInput" class="field-label">Start (MM:SS)</label>
+              <input id="trimStartInput" type="text" inputmode="numeric" value="00:00"
+                class="font-mono-tabular field" />
+            </div>
+            <div>
+              <label for="trimEndInput" class="field-label">End (MM:SS)</label>
+              <input id="trimEndInput" type="text" inputmode="numeric" value="00:00" class="font-mono-tabular field" />
+            </div>
+          </div>
+          <p id="trimValidationMsg" class="hidden text-xs mt-2 text-error"></p>
+        </article>
+      </div>
+
+      <!-- Format & Quality -->
+      <aside class="lg:col-span-5 glass-panel p-4 sm:p-5 stagger-enter min-w-0" style="animation-delay: 120ms;">
+        <div class="flex items-center gap-2.5 mb-4">
+          <span class="icon-tile tile-orchid"><span data-icon="film" data-icon-class="w-4 h-4"></span></span>
+          <div>
+            <h3 class="section-title">Format &amp; Quality</h3>
+            <p class="text-xs muted">Multi-threaded &amp; FFmpeg accelerated</p>
+          </div>
+        </div>
+
+        <div class="seg mb-4" role="tablist" aria-label="Output format category">
+          <button id="tabVideoBtn" type="button" role="tab" aria-selected="true" data-tab="video"
+            class="segmented-tab is-active">
+            <span data-icon="film" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span class="truncate">Video (MP4)</span>
+          </button>
+          <button id="tabAudioBtn" type="button" role="tab" aria-selected="false" data-tab="audio"
+            class="segmented-tab">
+            <span data-icon="music" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span class="truncate">Audio Only (MP3 / M4A)</span>
+          </button>
+        </div>
+
+        <div id="formatsList" class="space-y-2.5" role="radiogroup" aria-label="Download formats"></div>
+
+        <div class="relative mt-5">
+          <span id="downloadPulseRing" class="download-pulse-ring" aria-hidden="true"></span>
+          <button id="downloadSingleBtn" type="button"
+            class="btn-accent relative w-full h-14 rounded-2xl px-4 inline-flex items-center justify-center gap-2 text-sm sm:text-base overflow-hidden">
+            <span id="downloadBtnIcon" class="inline-flex items-center justify-center shrink-0">
+              <span data-icon="download" data-icon-class="w-4 h-4"></span>
+            </span>
+            <span id="downloadSingleBtnLabel" class="truncate">Download Selected</span>
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Playlist View -->
+    <section id="playlistView" class="hidden space-y-5">
+      <div class="glass-panel p-4 sm:p-5 stagger-enter">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <img id="playlistThumb" class="w-20 h-14 sm:w-24 sm:h-16 rounded-xl object-cover thumb shrink-0"
+              alt="Playlist thumbnail" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-1 flex-wrap">
+                <span id="playlistPlatformBadge" class="pill"></span>
+                <span id="playlistCountBadge" class="font-mono-tabular pill pill-accent"></span>
+              </div>
+              <h2 id="playlistTitle" class="card-title truncate"></h2>
+              <p id="playlistUploader" class="text-xs muted truncate mt-0.5"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <span id="playlistSelectedPill" class="font-mono-tabular pill">0 / 0 selected</span>
+            <button id="playlistToggleAllBtn" type="button"
+              class="btn-secondary px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
+              <span data-icon="listVideo" data-icon-class="w-4 h-4"></span>
+              <span id="playlistToggleAllLabel">Deselect All</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel p-3 sm:p-4 stagger-enter" style="animation-delay: 70ms;">
+        <div id="playlistItems" class="playlist-scroll space-y-2 pr-1"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 divider-top">
+          <button id="batchMp4Btn" type="button"
+            class="btn-accent h-14 rounded-2xl px-4 inline-flex items-center justify-center gap-2 text-sm font-bold">
+            <span data-icon="archive" data-icon-class="w-4 h-4"></span>
+            <span>Download Selected as MP4 (.ZIP)</span>
+          </button>
+          <button id="batchMp3Btn" type="button"
+            class="btn-secondary h-14 rounded-2xl px-4 inline-flex items-center justify-center gap-2 text-sm font-bold">
+            <span data-icon="music" data-icon-class="w-4 h-4 text-cyan-300"></span>
+            <span>Download Selected as MP3 (.ZIP)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-8 pt-2 text-center">
+    <p class="text-xs muted">
+      For personal and educational use. Respect the terms of each platform and the rights of content owners.
+    </p>
+  </footer>
+
+  <!-- Floating Progress Dock -->
+  <div id="progressDock" class="hidden progress-dock" role="status" aria-live="polite">
+    <div class="dock-inner">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="progressStatusIcon" class="shrink-0"></div>
+          <div class="min-w-0">
+            <p id="progressMessage" class="dock-message truncate">Preparing download...</p>
+            <p id="progressSubline" class="font-mono-tabular text-xs mt-1 flex items-center gap-2 flex-wrap muted">
+              <span id="progressPercentText" class="dock-pct">0.0%</span>
+              <span class="mini-tag" id="progressSpeedText">-- MB/s</span>
+              <span class="mini-tag">ETA: <span id="progressEtaText">--</span></span>
+              <span id="progressBatchCount" class="hidden dock-batch"></span>
+            </p>
+          </div>
+        </div>
+        <button id="progressCloseBtn" type="button"
+          class="hidden tap-target -mr-2 -mt-2 flex items-center justify-center rounded-xl dock-close"
+          aria-label="Dismiss progress notification">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
+      </div>
+
+      <div class="bar-track mt-3">
+        <div id="progressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+      </div>
+
+      <div id="progressFailedBox" class="hidden mt-3 failed-box"></div>
+    </div>
+  </div>
+
+  <a id="hiddenDownloadLink" class="hidden" download></a>
+
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/fx.js"></script>
+</body>
+
+</html>
